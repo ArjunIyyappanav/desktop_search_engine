@@ -6,7 +6,7 @@ public class Record {
     private final Integer lineNumber;
     private final String content;
     
-    Record(String filename, Integer lineNumber, String content) {
+    public Record(String filename, Integer lineNumber, String content) {
         this.filename = Objects.requireNonNull(filename);
         this.lineNumber = Objects.requireNonNull(lineNumber);
         this.content = Objects.requireNonNull(content);

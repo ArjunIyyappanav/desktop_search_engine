@@ -5,14 +5,14 @@ import java.util.Objects;
 public class Pair<K,V>{
     private final K key;
     private final   V value;
-    Pair(K key, V value){
+    public Pair(K key, V value){
         this.key = Objects.requireNonNull(key);
         this.value = Objects.requireNonNull(value);
     }
-    K getKey(){
+    public K getKey(){
         return key;
     }
-    V getValue(){
+    public V getValue(){
         return value;
     }
     @Override

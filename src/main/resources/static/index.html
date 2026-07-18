@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Desktop Search Engine</title>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --bg-color: #0f172a;
+            --surface: #1e293b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --border: #334155;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 2rem;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 800px;
+            width: 100%;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            text-align: center;
+            margin-bottom: 2rem;
+            background: linear-gradient(to right, #818cf8, #c084fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .card {
+            background-color: var(--surface);
+            border-radius: 12px;
+            padding: 2rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+            border: 1px solid var(--border);
+            margin-bottom: 2rem;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        input[type="text"] {
+            flex: 1;
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-size: 1rem;
+            transition: border-color 0.2s;
+        }
+
+        input[type="text"]:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        button {
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            border: none;
+            background-color: var(--primary);
+            color: white;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        button:hover {
+            background-color: var(--primary-hover);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .results {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .result-item {
+            padding: 1rem;
+            border-bottom: 1px solid var(--border);
+            font-family: monospace;
+            color: #a78bfa;
+            word-break: break-all;
+        }
+
+        .result-item:last-child {
+            border-bottom: none;
+        }
+
+        .status {
+            font-size: 0.875rem;
+            color: var(--text-muted);
+            margin-top: 0.5rem;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Desktop Search Engine</h1>
+
+    <div class="card">
+        <h2>1. Build Index</h2>
+        <p class="status">Enter an absolute directory path to scan and build the map-reduce index.</p>
+        <div class="input-group">
+            <input type="text" id="dirPath" placeholder="e.g. C:\Users\YourName\Documents">
+            <button id="btnIndex" onclick="buildIndex()">Build Index</button>
+        </div>
+        <div id="indexStatus" class="status"></div>
+    </div>
+
+    <div class="card">
+        <h2>2. Search</h2>
+        <p class="status">Search for a word in your indexed files.</p>
+        <div class="input-group">
+            <input type="text" id="searchQuery" placeholder="Keyword..." onkeypress="handleEnter(event)">
+            <button id="btnSearch" onclick="performSearch()">Search</button>
+        </div>
+        
+        <ul id="resultsList" class="results"></ul>
+    </div>
+</div>
+
+<script>
+    async function buildIndex() {
+        const path = document.getElementById('dirPath').value;
+        const statusEl = document.getElementById('indexStatus');
+        const btn = document.getElementById('btnIndex');
+
+        if (!path) {
+            statusEl.textContent = 'Please enter a directory path.';
+            return;
+        }
+
+        btn.disabled = true;
+        statusEl.textContent = 'Building index using MapReduce... This might take a moment depending on directory size.';
+        
+        try {
+            const response = await fetch('/api/index', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ path: path })
+            });
+            const text = await response.text();
+            statusEl.textContent = text;
+        } catch (err) {
+            statusEl.textContent = 'Error building index: ' + err.message;
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    async function performSearch() {
+        const query = document.getElementById('searchQuery').value;
+        const resultsList = document.getElementById('resultsList');
+        resultsList.innerHTML = '<li class="result-item">Searching...</li>';
+
+        if (!query) {
+            resultsList.innerHTML = '<li class="result-item">Please enter a search query.</li>';
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/search?q=' + encodeURIComponent(query));
+            const data = await response.json();
+            
+            resultsList.innerHTML = '';
+            if (data.length === 0) {
+                resultsList.innerHTML = '<li class="result-item" style="color: var(--text-muted)">No results found.</li>';
+            } else {
+                data.forEach(item => {
+                    const li = document.createElement('li');
+                    li.className = 'result-item';
+                    li.textContent = item;
+                    resultsList.appendChild(li);
+                });
+            }
+        } catch (err) {
+            resultsList.innerHTML = `<li class="result-item" style="color: #ef4444">Search error: ${err.message}</li>`;
+        }
+    }
+
+    function handleEnter(e) {
+        if (e.key === 'Enter') {
+            performSearch();
+        }
+    }
+</script>
+
+</body>
+</html>

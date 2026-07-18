@@ -10,8 +10,11 @@ import org.springframework.stereotype.Service;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.*;
-import java.util.stream.Stream;
 import java.nio.file.Path;
+import java.nio.file.FileVisitResult;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.io.IOException;
 
 @Service
 public class SearchEngineService {
@@ -29,10 +32,10 @@ public class SearchEngineService {
             List<InputSplit<String, Record>> splits = new ArrayList<>();
             List<Pair<String, Record>> allRecords = new ArrayList<>();
 
-            try (Stream<Path> paths = Files.walk(Paths.get(directoryPath))) {
-                paths.filter(Files::isRegularFile)
-                     .filter(path -> path.toString().endsWith(".txt") || path.toString().endsWith(".java"))
-                     .forEach(path -> {
+            Files.walkFileTree(Paths.get(directoryPath), new SimpleFileVisitor<Path>() {
+                @Override
+                public FileVisitResult visitFile(Path path, BasicFileAttributes attrs) {
+                    if (path.toString().endsWith(".txt") || path.toString().endsWith(".java")) {
                          try {
                              List<String> lines = Files.readAllLines(path);
                              for (int i = 0; i < lines.size(); i++) {
@@ -42,8 +45,16 @@ public class SearchEngineService {
                          } catch (Exception e) {
                              // skip files that can't be read
                          }
-                     });
-            }
+                    }
+                    return FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public FileVisitResult visitFileFailed(Path file, IOException exc) {
+                    // Skip folders/files that throw AccessDeniedException
+                    return FileVisitResult.CONTINUE;
+                }
+            });
 
             int chunkSize = 1000;
             for (int i = 0; i < allRecords.size(); i += chunkSize) {
@@ -68,6 +79,19 @@ public class SearchEngineService {
     }
 
     public List<String> search(String query) {
-        return invertedIndex.getOrDefault(query.toLowerCase(), Collections.emptyList());
+        if (query == null || query.trim().isEmpty()) return Collections.emptyList();
+        
+        String[] words = query.toLowerCase().split("\\W+");
+        if (words.length == 0) return Collections.emptyList();
+        
+        List<String> results = new ArrayList<>(invertedIndex.getOrDefault(words[0], Collections.emptyList()));
+        
+        for (int i = 1; i < words.length; i++) {
+            if (words[i].trim().isEmpty()) continue;
+            List<String> currentWordResults = invertedIndex.getOrDefault(words[i], Collections.emptyList());
+            results.retainAll(currentWordResults);
+        }
+        
+        return results;
     }
 }
